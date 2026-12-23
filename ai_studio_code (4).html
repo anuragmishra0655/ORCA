@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORCA — Fast Clock, Gemini Voice & SAR</title>
+  <style>
+    :root {
+      --bg: #040d1a; --card: #0e223f; --border: #1e3e6c;
+      --accent: #00e5ff; --green: #1ee383; --warn: #ffb020; --danger: #ff3b4e;
+      --purple: #a78bfa; --text: #eaf4ff; --muted: #8aa8cc;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      padding: 10px 16px; background: #020812; border-bottom: 1px solid var(--border); gap: 8px;
+    }
+    .brand { font-weight: 800; font-size: 1.15rem; color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    select, button, input[type="number"], input[type="text"], input[type="password"] {
+      border-radius: 8px; padding: 7px 10px; font-weight: 600; font-size: 0.84rem;
+    }
+    select, button { border: none; cursor: pointer; }
+    select { background: #142d52; color: var(--text); border: 1px solid var(--border); }
+    input[type="text"], input[type="number"], input[type="password"] {
+      background: #071426; color: var(--text); border: 1px solid #254878;
+    }
+    .btn-primary { background: var(--accent); color: #021322; }
+    .btn-warn { background: var(--warn); color: #1f1400; }
+    .btn-nav { background: #16335c; color: #fff; border: 1px solid #274f87; }
+    .btn-green { background: var(--green); color: #021f10; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sos {
+      background: linear-gradient(135deg, #ff2e43, #c90e22); color: #fff;
+      font-size: 1.06rem; padding: 13px 16px; width: 100%; border-radius: 12px;
+      box-shadow: 0 0 20px rgba(255, 46, 67, 0.45);
+    }
+    .pill { padding: 5px 10px; border-radius: 999px; font-size: 0.77rem; font-weight: 700; }
+    .p-online { background: rgba(30,227,131,0.18); color: var(--green); border: 1px solid rgba(30,227,131,0.35); }
+    .p-sat { background: rgba(0,229,255,0.16); color: var(--accent); border: 1px solid rgba(0,229,255,0.35); }
+    .p-lora { background: rgba(167,139,250,0.18); color: var(--purple); border: 1px solid rgba(167,139,250,0.35); }
+    .p-off { background: rgba(255,176,32,0.18); color: var(--warn); border: 1px solid rgba(255,176,32,0.35); }
+
+    .tabs {
+      display: flex; gap: 8px; padding: 9px 16px; background: #061224;
+      border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center; justify-content: space-between;
+    }
+    .tab-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn { background: #102544; color: var(--muted); }
+    .tab-btn.active { background: var(--accent); color: #021322; }
+    .clock-bar { display: flex; gap: 8px; align-items: center; font-size: 0.84rem; color: var(--accent); font-weight: 700; }
+
+    main { padding: 14px; max-width: 1280px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1.38fr 1fr; gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 9px; margin-bottom: 12px; }
+    @media (max-width: 900px) { .grid, .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px; margin-bottom: 13px;
+    }
+    .kpi { background: #091a32; border: 1px solid #1b3963; border-radius: 10px; padding: 9px; }
+    .kpi .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .kpi .val { font-size: 1.08rem; font-weight: 800; margin-top: 2px; }
+    h3 { margin: 0 0 9px; font-size: 0.96rem; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    canvas {
+      width: 100%; height: auto; aspect-ratio: 680 / 410; background: #031020;
+      border-radius: 10px; border: 1px solid #204475; display: block; cursor: crosshair;
+    }
+    .zone-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: #091930; border-radius: 9px; margin-bottom: 7px;
+      border-left: 4px solid var(--green); cursor: pointer;
+    }
+    .zone-item:hover, .zone-item.selected { background: #132d52; border-left-color: var(--accent); }
+    .alert-banner {
+      padding: 9px 13px; border-radius: 10px; margin-bottom: 10px; font-weight: 600;
+      background: rgba(255, 176, 32, 0.14); border: 1px solid var(--warn); color: #ffd991;
+    }
+    .danger-banner { background: rgba(255, 59, 78, 0.22); border-color: var(--danger); color: #ff9fa8; }
+    .small { font-size: 0.8rem; color: var(--muted); }
+    .hidden { display: none !important; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 7px; border-bottom: 1px solid #1b3861; }
+    .bar-wrap { background: #071426; border-radius: 6px; height: 9px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; background: var(--accent); }
+    .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 9px; }
+    .f-day { background: #091a32; border: 1px solid #1d3b66; border-radius: 10px; padding: 9px; text-align: center; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 8, 18, 0.84);
+      display: flex; align-items: center; justify-content: center; z-index: 999;
+    }
+    .modal {
+      background: #131c31; border: 2px solid var(--danger); border-radius: 16px;
+      padding: 20px; max-width: 400px; width: 92%; text-align: center;
+      box-shadow: 0 0 36px rgba(255, 59, 78, 0.45);
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { background: #132d52; color: var(--text); padding: 5px 10px; border-radius: 999px; font-size: 0.77rem; cursor: pointer; }
+    .gemini-glow {
+      background: linear-gradient(135deg, #4285f4, #9b72cb, #d96570);
+      color: #fff; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">ORCA <span class="small">| Fast Sim • Gemini Voice • SAR</span></div>
+    <div class="controls">
+      <span id="commsBadge" class="pill p-online">4G CELLULAR (Port)</span>
+      <select id="commsSelect" onchange="changeComms()">
+        <option value="CELLULAR">Link: 4G Cellular (Port)</option>
+        <option value="GEMINI_SAT">Link: GEMINI Satellite (Offshore Rx)</option>
+        <option value="LORA_MESH">Link: LoRaWAN Boat Mesh (15 NM)</option>
+        <option value="OFFLINE">Link: Total Blackout (Offline Cache)</option>
+      </select>
+      <select id="langSelect" onchange="updateLang()">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="ta">தமிழ் (Tamil)</option>
+        <option value="ml">മലയാളം (Malayalam)</option>
+      </select>
+      <button class="btn-primary" onclick="syncDailyBundle()">⬇ Sync Pack</button>
+      <button class="btn-nav" onclick="resetDemo()">↺ Reset</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab-group">
+      <button class="tab-btn active" onclick="switchTab('cockpit', this)">🛥 Vessel Cockpit</button>
+      <button class="tab-btn" onclick="switchTab('forecast', this)">🧠 AI PFZ & 7-Day</button>
+      <button class="tab-btn" onclick="switchTab('market', this)">🐟 Catch & Market</button>
+      <button class="tab-btn" onclick="switchTab('sar', this)">🛰 Coast Guard SAR</button>
+    </div>
+    <div class="clock-bar">
+      <span>⏱ Clock: <span id="simClockText">--:--:--</span></span>
+      <select id="simSpeedSelect" onchange="updateClockSpeed()">
+        <option value="1">1x Real-Time</option>
+        <option value="5" selected>5x Fast Sim</option>
+        <option value="20">20x Turbo Sim</option>
+      </select>
+    </div>
+  </div>
+
+  <main>
+    <!-- TAB 1: VESSEL COCKPIT -->
+    <section id="tab-cockpit">
+      <div id="geofenceBanner" class="alert-banner danger-banner hidden">
+        ⚠ GEOFENCE BREACH: Crossed International Maritime Boundary (75.55°E)! Steer East (090°) immediately.
+      </div>
+      <div id="weatherBanner" class="alert-banner"></div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">Speed</div><div class="val" id="kSpeed">9.5 kn</div></div>
+        <div class="kpi"><div class="lbl">Heading</div><div class="val" id="kHeading">270°</div></div>
+        <div class="kpi"><div class="lbl">Diesel Reserve</div><div class="val" id="kFuel" style="color:var(--green)">82% (164 L)</div></div>
+        <div class="kpi"><div class="lbl">BoatBox Battery</div><div class="val" id="kBat" style="color:var(--accent)">92% (Solar)</div></div>
+        <div class="kpi"><div class="lbl">Hull / Bilge</div><div class="val" id="kHull" style="color:var(--green)">DRY • Normal</div></div>
+        <div class="kpi"><div class="lbl">Locked Target</div><div class="val" id="kTarget">PFZ-01</div></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>
+            <span>Nautical Radar (Click any PFZ circle to lock)</span>
+            <select id="layerSelect" onchange="drawRadar()">
+              <option value="STANDARD">Layer: Standard PFZ Radar</option>
+              <option value="SST">Layer: SST Thermal Front (°C)</option>
+              <option value="CHL">Layer: Chlorophyll-a Plume</option>
+            </select>
+          </h3>
+          <canvas id="nauticalCanvas" width="680" height="410"></canvas>
+          <div style="display:flex; gap:7px; margin-top:10px; flex-wrap:wrap;">
+            <button id="btnAutoSail" class="btn-green" onclick="toggleAutoSail()">▶ Auto-Sail to PFZ</button>
+            <button class="btn-nav" onclick="moveBoat(0, -0.08, 270)">⬅ West</button>
+            <button class="btn-nav" onclick="moveBoat(0, 0.08, 90)">➡ East</button>
+            <button class="btn-nav" onclick="moveBoat(0.06, 0, 0)">⬆ North</button>
+            <button class="btn-nav" onclick="moveBoat(-0.06, 0, 180)">⬇ South</button>
+            <button class="btn-primary" onclick="useRealGPS()">📍 Real GPS</button>
+            <button class="btn-nav" onclick="refuelBoat()">⛽ Refuel</button>
+            <button class="btn-warn" onclick="simulateMOB()">🌊 Test MOB</button>
+          </div>
+          <p id="navTelemetry" class="small" style="margin-top:8px;"></p>
+        </div>
+
+        <div>
+          <div class="card" style="border-color:#78202c;">
+            <h3 style="color:#ff6b78;">Emergency Distress (BoatBox SOS)</h3>
+            <button class="btn-sos" onclick="openSOSModal('Manual SOS Distress')">🆘 TRIGGER EMERGENCY SOS</button>
+            <div id="sosStatus" class="small" style="margin-top:8px;">Standby. Multi-link failover ready.</div>
+            <div id="smsFallbackBox" class="small" style="margin-top:6px;"></div>
+          </div>
+
+          <div class="card">
+            <h3>
+              <span>✨ ORCA Gemini Voice Co-Pilot</span>
+              <button class="btn-nav" style="padding:4px 8px;font-size:0.75rem;" onclick="toggleVoiceSettings()">⚙ Gemini Key / Voice</button>
+            </h3>
+            <div id="voiceSettingsBox" class="hidden" style="background:#071426;padding:9px;border-radius:8px;margin-bottom:9px;">
+              <div class="small" id="voiceModelLabel" style="margin-bottom:6px;">Voice: Detecting best Google/Neural voice...</div>
+              <input type="password" id="geminiKeyInput" placeholder="Optional Gemini API Key (uses gemini-2.0-flash online)" style="width:100%;" />
+            </div>
+            <button id="voiceBtn" class="gemini-glow" style="width:100%;padding:10px;border-radius:10px;" onclick="startVoice()">
+              ✨ Tap & Speak to ORCA Co-Pilot
+            </button>
+            <div style="display:flex; gap:7px; margin-top:8px;">
+              <input type="text" id="voiceInput" placeholder="Ask ORCA ('nearest fish', 'weather', 'fuel', 'sos')..." onkeydown="if(event.key==='Enter') handleQuery(this.value)" />
+              <button class="btn-primary" onclick="handleQuery(document.getElementById('voiceInput').value)">Ask</button>
+            </div>
+            <div class="chip-row">
+              <span class="chip" onclick="handleQuery('nearest fish zone')">🐟 Nearest PFZ</span>
+              <span class="chip" onclick="handleQuery('weather')">🌊 Sea Weather</span>
+              <span class="chip" onclick="handleQuery('fuel')">⛽ Fuel & Return</span>
+              <span class="chip" onclick="handleQuery('sos')">🆘 Voice SOS</span>
+            </div>
+            <p id="voiceReply" style="margin-top:9px; font-weight:600; color:#8ef5c0;"></p>
+          </div>
+
+          <div class="card">
+            <h3>AI-Predicted PFZ Hotspots (<span id="syncTime">Synced</span>)</h3>
+            <div id="pfzList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AI PFZ & 7-DAY FORECAST -->
+    <section id="tab-forecast" class="hidden">
+      <div class="card">
+        <h3>7-Day North Indian Ocean PFZ Persistence & Sea-State Forecast</h3>
+        <div class="forecast-grid" id="sevenDayGrid"></div>
+      </div>
+
+      <div class="card">
+        <h3>Interactive Oceanographic ML Predictor</h3>
+        <div class="grid-2">
+          <div>
+            <label>Sea Surface Temp (SST): <strong id="vSst">28.2</strong> °C</label>
+            <input type="range" id="rSst" min="24" max="32" step="0.1" value="28.2" oninput="runCustomML()" style="width:100%;" />
+            <label>Chlorophyll-a: <strong id="vChl">0.95</strong> mg/m³</label>
+            <input type="range" id="rChl" min="0.1" max="2.0" step="0.05" value="0.95" oninput="runCustomML()" style="width:100%;" />
+            <label>Salinity: <strong id="vSal">34.8</strong> PSU</label>
+            <input type="range" id="rSal" min="32.5" max="36.5" step="0.1" value="34.8" oninput="runCustomML()" style="width:100%;" />
+            <label>Depth: <strong id="vDep">95</strong> m</label>
+            <input type="range" id="rDep" min="15" max="350" step="5" value="95" oninput="runCustomML()" style="width:100%;" />
+          </div>
+          <div class="card" style="background:#071426; margin:0;">
+            <h3>Feature Contribution & Classification</h3>
+            <p id="mlResult" style="font-size:1.15rem; font-weight:800; margin:6px 0;"></p>
+            <p id="mlSpecies" class="small"></p>
+            <div style="margin-top:10px;">
+              <div class="small">SST Thermal Front Match</div>
+              <div class="bar-wrap"><div id="bSst" class="bar-fill"></div></div>
+              <div class="small" style="margin-top:8px;">Chlorophyll Plankton Density</div>
+              <div class="bar-wrap"><div id="bChl" class="bar-fill" style="background:var(--green)"></div></div>
+              <div class="small" style="margin-top:8px;">Salinity & Shelf Depth Suitability</div>
+              <div class="bar-wrap"><div id="bSal" class="bar-fill" style="background:var(--purple)"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CATCH LOG & HARBOUR MARKET -->
+    <section id="tab-market" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Offline Catch Logbook (Auto-Syncs at Port)</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <select id="catchSpecies">
+              <option value="Yellowfin Tuna">Yellowfin Tuna (₹340/kg)</option>
+              <option value="Indian Oil Sardine">Indian Oil Sardine (₹140/kg)</option>
+              <option value="Indian Mackerel">Indian Mackerel (₹190/kg)</option>
+              <option value="Seer Fish">Seer Fish (₹580/kg)</option>
+              <option value="Pomfret">Pomfret (₹620/kg)</option>
+            </select>
+            <input type="number" id="catchKg" value="45" min="1" style="width:90px;" />
+            <button class="btn-green" onclick="logCatch()">+ Log Catch</button>
+          </div>
+          <table>
+            <thead><tr><th>Zone</th><th>Species</th><th>Weight</th><th>Value</th><th>Status</th></tr></thead>
+            <tbody id="catchTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Harbour Landing Advisor (Net Profit = Catch − Fuel)</h3>
+          <table>
+            <thead><tr><th>Harbour</th><th>Distance</th><th>Rate</th><th>Fuel Cost</th><th>Net Return</th></tr></thead>
+            <tbody id="harbourTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: COAST GUARD & SAR COMMAND -->
+    <section id="tab-sar" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>Coast Guard Tactical & SAR Drift Map</h3>
+          <canvas id="sarCanvas" width="680" height="410"></canvas>
+          <p class="small" style="margin-top:8px;">Red circles show active SOS beacons with a 3 NM Search & Rescue drift radius.</p>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Active Distress Beacons</h3>
+            <table>
+              <thead><tr><th>ID</th><th>Vessel</th><th>Link</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="sosTableBody"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3>Fleet Telemetry</h3>
+            <table>
+              <thead><tr><th>Vessel</th><th>GPS</th><th>Geofence</th><th>Updated</th></tr></thead>
+              <tbody id="vesselTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FAST 3-TICK SOS MODAL -->
+  <div id="sosModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2 style="color:#ff4d5e; margin-top:0;">🚨 EMERGENCY SOS</h2>
+      <p id="sosModalReason" style="font-weight:700;"></p>
+      <div id="sosCountdownNum" style="font-size:3rem; font-weight:900; color:#fff; margin:8px 0;">3</div>
+      <p class="small">Auto-transmitting GPS & boat ID to Coast Guard MRCC...</p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:14px;">
+        <button class="btn-green" onclick="cancelSOS()">✅ I AM SAFE</button>
+        <button class="btn-danger" onclick="confirmSOSNow()">SEND NOW</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BOAT_ID = "KL-07-FV-104";
+    const BOAT_NAME = "ORCA Voyager";
+    const BOUNDARY_LON = 75.55;
+    const MAP_BOUNDS = { minLon: 75.40, maxLon: 76.40, minLat: 9.40, maxLat: 10.45 };
+
+    let commsMode = "CELLULAR";
+    let boatPos = { lat: 9.93, lon: 76.26 };
+    let boatHeading = 270;
+    let boatSpeed = 9.5;
+    let fuelLiters = 164;
+    let selectedZoneId = "PFZ-01";
+    let autoSailing = false;
+    let simSpeed = 5;
+    let simTimeMs = Date.now();
+    let sweepAngle = 0;
+    let sosTimer = null;
+    let pendingSosReason = "";
+    let preferredVoice = null;
+
+    const MARKET_PRICES = {
+      "Yellowfin Tuna": 340, "Indian Oil Sardine": 140,
+      "Indian Mackerel": 190, "Seer Fish": 580, "Pomfret": 620
+    };
+
+    function safeLoad(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function safeSave(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    let catchLogs = safeLoad("orca_v2_catch", []);
+    let sosOutbox = safeLoad("orca_v2_outbox", []);
+    let authoritySOS = safeLoad("orca_v2_auth_sos", []);
+    let fleetTelemetry = {
+      [BOAT_ID]: { id: BOAT_ID, name: BOAT_NAME, lat: 9.93, lon: 76.26, breached: false, ts: "--:--:--" },
+      "KL-07-FV-219": { id: "KL-07-FV-219", name: "Sagar Deepa", lat: 9.78, lon: 75.84, breached: false, ts: "10:12:04" },
+      "KL-07-FV-088": { id: "KL-07-FV-088", name: "Kadal Rani", lat: 10.16, lon: 75.63, breached: false, ts: "10:15:40" }
+    };
+
+    function scoreOcean(sst, chl, sal, depth) {
+      const sSst = Math.exp(-Math.pow(sst - 28.2, 2) / (2 * 1.1 * 1.1));
+      const sChl = Math.min(Math.max((chl - 0.3) / 1.0, 0), 1);
+      const sSal = Math.exp(-Math.pow(sal - 34.8, 2) / (2 * 0.7 * 0.7));
+      const sDep = (depth >= 30 && depth <= 220) ? 1.0 : 0.4;
+      const prob = Math.min(0.99, Math.max(0.05, 0.35 * sSst + 0.35 * sChl + 0.15 * sSal + 0.15 * sDep));
+      const species = (depth > 120 && sst >= 27.5)
+        ? "Yellowfin Tuna" : (chl >= 0.85 ? "Indian Oil Sardine" : "Seer Fish");
+      return {
+        confidence: +(prob * 100).toFixed(1), isPFZ: prob >= 0.58, species,
+        sSst: Math.round(sSst * 100), sChl: Math.round(sChl * 100), sSal: Math.round(((sSal + sDep) / 2) * 100)
+      };
+    }
+
+    function buildBundle() {
+      const zones = [
+        { id: "PFZ-01", lat: 9.96, lon: 75.94, sst: 28.3, chl: 1.08, sal: 34.8, depth: 85 },
+        { id: "PFZ-02", lat: 10.14, lon: 75.80, sst: 28.1, chl: 0.94, sal: 34.9, depth: 142 },
+        { id: "PFZ-03", lat: 9.72, lon: 75.74, sst: 27.9, chl: 1.22, sal: 34.7, depth: 112 },
+        { id: "PFZ-04", lat: 10.22, lon: 76.02, sst: 28.6, chl: 0.78, sal: 35.0, depth: 56 },
+        { id: "PFZ-05", lat: 9.60, lon: 75.98, sst: 27.5, chl: 0.88, sal: 34.6, depth: 74 }
+      ].map(z => ({ ...z, ...scoreOcean(z.sst, z.chl, z.sal, z.depth) }))
+       .sort((a, b) => b.confidence - a.confidence);
+      return {
+        syncedAt: new Date().toLocaleTimeString(),
+        weather: "MODERATE SWELL: Wind 16 kn WNW, Wave 1.8 m. Advisory: Return before 18:30.",
+        zones
+      };
+    }
+
+    let bundle = safeLoad("orca_v2_bundle", null) || buildBundle();
+    safeSave("orca_v2_bundle", bundle);
+
+    function haversineNM(lat1, lon1, lat2, lon2) {
+      const R = 3440.065, rad = d => d * Math.PI / 180;
+      const dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function bearingDeg(lat1, lon1, lat2, lon2) {
+      const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+      const y = Math.sin(rad(lon2 - lon1)) * Math.cos(rad(lat2));
+      const x = Math.cos(rad(lat1))*Math.sin(rad(lat2)) - Math.sin(rad(lat1))*Math.cos(rad(lat2))*Math.cos(rad(lon2 - lon1));
+      return Math.round((deg(Math.atan2(y, x)) + 360) % 360);
+    }
+
+    function clampBoat() {
+      boatPos.lat = +Math.min(MAP_BOUNDS.maxLat - 0.03, Math.max(MAP_BOUNDS.minLat + 0.03, boatPos.lat)).toFixed(4);
+      boatPos.lon = +Math.min(76.33, Math.max(MAP_BOUNDS.minLon + 0.03, boatPos.lon)).toFixed(4);
+    }
+
+    function updateClockSpeed() {
+      simSpeed = +document.getElementById("simSpeedSelect").value;
+    }
+
+    setInterval(() => {
+      simTimeMs += 200 * simSpeed;
+      document.getElementById("simClockText").textContent = new Date(simTimeMs).toLocaleTimeString();
+      sweepAngle = (sweepAngle + 0.07 * Math.min(simSpeed, 8)) % (Math.PI * 2);
+
+      if (autoSailing) {
+        const target = bundle.zones.find(z => z.id === selectedZoneId);
+        if (target) {
+          const dLat = target.lat - boatPos.lat;
+          const dLon = target.lon - boatPos.lon;
+          const distDeg = Math.hypot(dLat, dLon);
+          if (distDeg < 0.015) {
+            autoSailing = false;
+            document.getElementById("btnAutoSail").textContent = "▶ Auto-Sail to PFZ";
+            document.getElementById("voiceReply").textContent = `Arrived at ${target.id}. Ready to cast nets.`;
+            speak(`Arrived at ${target.id}.`);
+          } else {
+            const step = 0.0022 * simSpeed;
+            boatPos.lat += (dLat / distDeg) * step;
+            boatPos.lon += (dLon / distDeg) * step;
+            clampBoat();
+            boatHeading = bearingDeg(boatPos.lat, boatPos.lon, target.lat, target.lon);
+            fuelLiters = Math.max(8, fuelLiters - 0.06 * simSpeed);
+            syncTelemetry();
+            renderCockpit(false);
+          }
+        }
+      }
+      drawRadar();
+      if (!document.getElementById("tab-sar").classList.contains("hidden")) drawSARMap();
+    }, 200);
+
+    function toggleAutoSail() {
+      autoSailing = !autoSailing;
+      document.getElementById("btnAutoSail").textContent = autoSailing ? "⏸ Pause Auto-Sail" : "▶ Auto-Sail to PFZ";
+    }
+
+    function syncTelemetry() {
+      if (commsMode === "CELLULAR" || commsMode === "LORA_MESH") {
+        fleetTelemetry[BOAT_ID] = {
+          id: BOAT_ID, name: BOAT_NAME, lat: boatPos.lat, lon: boatPos.lon,
+          breached: boatPos.lon < BOUNDARY_LON, ts: new Date(simTimeMs).toLocaleTimeString()
+        };
+      }
+    }
+
+    function changeComms() {
+      commsMode = document.getElementById("commsSelect").value;
+      const b = document.getElementById("commsBadge");
+      const cfg = {
+        CELLULAR: ["p-online", "4G CELLULAR (Port)"],
+        GEMINI_SAT: ["p-sat", "GEMINI SATELLITE (Rx Only)"],
+        LORA_MESH: ["p-lora", "LoRaWAN BOAT MESH (15 NM)"],
+        OFFLINE: ["p-off", "OFFLINE BLACKOUT (Cached)"]
+      }[commsMode];
+      b.className = "pill " + cfg[0];
+      b.textContent = cfg[1];
+      if (commsMode === "CELLULAR" || commsMode === "LORA_MESH") flushQueues();
+    }
+
+    function syncDailyBundle() {
+      if (commsMode === "OFFLINE") return alert("No link in Offline Blackout mode. Switch to 4G or GEMINI Satellite.");
+      bundle = buildBundle();
+      safeSave("orca_v2_bundle", bundle);
+      renderCockpit(true);
+    }
+
+    function resetDemo() {
+      localStorage.removeItem("orca_v2_catch");
+      localStorage.removeItem("orca_v2_outbox");
+      localStorage.removeItem("orca_v2_auth_sos");
+      localStorage.removeItem("orca_v2_bundle");
+      location.reload();
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      ["cockpit", "forecast", "market", "sar"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+      });
+      if (tab === "sar") renderSAR();
+      if (tab === "market") renderMarket();
+    }
+
+    function renderCockpit(rebuildList = true) {
+      document.getElementById("syncTime").textContent = bundle.syncedAt;
+      document.getElementById("weatherBanner").textContent = "🌊 " + bundle.weather;
+      document.getElementById("kSpeed").textContent = boatSpeed + " kn";
+      document.getElementById("kHeading").textContent = boatHeading + "°";
+      document.getElementById("kFuel").textContent = Math.round((fuelLiters / 200) * 100) + `% (${fuelLiters.toFixed(0)} L)`;
+
+      const sel = bundle.zones.find(z => z.id === selectedZoneId) || bundle.zones[0];
+      if (sel) {
+        selectedZoneId = sel.id;
+        const dist = haversineNM(boatPos.lat, boatPos.lon, sel.lat, sel.lon);
+        const brg = bearingDeg(boatPos.lat, boatPos.lon, sel.lat, sel.lon);
+        const etaMin = Math.round((dist / boatSpeed) * 60);
+        const fuelUse = (dist * 1.4).toFixed(1);
+        document.getElementById("kTarget").textContent = `${sel.id} • ${dist.toFixed(1)} NM`;
+        document.getElementById("navTelemetry").textContent =
+          `GPS: ${boatPos.lat.toFixed(4)}°N, ${boatPos.lon.toFixed(4)}°E | ${sel.id}: ${dist.toFixed(1)} NM @ ${brg}° | ETA: ${etaMin}m | Diesel: ${fuelUse} L`;
+      }
+
+      if (rebuildList) {
+        const list = document.getElementById("pfzList");
+        list.innerHTML = "";
+        bundle.zones.forEach(z => {
+          const dist = haversineNM(boatPos.lat, boatPos.lon, z.lat, z.lon).toFixed(1);
+          const div = document.createElement("div");
+          div.className = "zone-item" + (z.id === selectedZoneId ? " selected" : "");
+          div.onclick = () => { selectedZoneId = z.id; renderCockpit(true); };
+          div.innerHTML = `
+            <div>
+              <strong>${z.id}</strong> • ${z.species}<br/>
+              <span class="small">SST ${z.sst}°C | Chl ${z.chl} | ${z.depth}m</span>
+            </div>
+            <div style="text-align:right;">
+              <strong style="color:var(--green)">${z.confidence}%</strong><br/>
+              <span class="small">${dist} NM</span>
+            </div>`;
+          list.appendChild(div);
+        });
+      }
+      drawRadar();
+    }
+
+    function toCanvasXY(lat, lon, w, h) {
+      return {
+        x: ((lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)) * w,
+        y: h - ((lat - MAP_BOUNDS.minLat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * h
+      };
+    }
+
+    function drawRadar() {
+      const c = document.getElementById("nauticalCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      const layer = document.getElementById("layerSelect").value;
+      ctx.clearRect(0, 0, w, h);
+
+      if (layer === "SST" || layer === "CHL") {
+        bundle.zones.forEach(z => {
+          const p = toCanvasXY(z.lat, z.lon, w, h);
+          const g = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, 90);
+          if (layer === "SST") {
+            g.addColorStop(0, "rgba(255, 110, 48, 0.50)");
+            g.addColorStop(0.5, "rgba(255, 190, 40, 0.22)");
+          } else {
+            g.addColorStop(0, "rgba(30, 227, 131, 0.52)");
+            g.addColorStop(0.5, "rgba(0, 212, 255, 0.18)");
+          }
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 90, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      ctx.strokeStyle = "#102a4d"; ctx.lineWidth = 1;
+      for (let lon = 75.5; lon <= 76.3; lon += 0.2) {
+        const p = toCanvasXY(9.5, lon, w, h);
+        ctx.beginPath(); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, h); ctx.stroke();
+      }
+      for (let lat = 9.5; lat <= 10.4; lat += 0.2) {
+        const p = toCanvasXY(lat, 75.5, w, h);
+        ctx.beginPath(); ctx.moveTo(0, p.y); ctx.lineTo(w, p.y); ctx.stroke();
+      }
+
+      // Coastline
+      const c1 = toCanvasXY(10.45, 76.26, w, h), c2 = toCanvasXY(9.40, 76.32, w, h);
+      ctx.fillStyle = "#19352b";
+      ctx.beginPath(); ctx.moveTo(c1.x, 0); ctx.lineTo(w, 0); ctx.lineTo(w, h); ctx.lineTo(c2.x, h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#7ed9b4"; ctx.font = "12px sans-serif";
+      ctx.fillText("KOCHI HARBOUR", c1.x - 45, 22);
+
+      // Maritime Geofence
+      const gf = toCanvasXY(9.5, BOUNDARY_LON, w, h);
+      ctx.strokeStyle = "#ff3b4e"; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(gf.x, 0); ctx.lineTo(gf.x, h); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#ff8f9a"; ctx.fillText("MARITIME GEOFENCE (75.55°E)", gf.x + 6, h - 14);
+
+      const bp = toCanvasXY(boatPos.lat, boatPos.lon, w, h);
+
+      // Live Radar Sweep
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(bp.x, bp.y);
+      ctx.lineTo(bp.x + Math.cos(sweepAngle) * 110, bp.y + Math.sin(sweepAngle) * 110);
+      ctx.stroke();
+
+      // PFZ Zones
+      bundle.zones.forEach(z => {
+        const p = toCanvasXY(z.lat, z.lon, w, h);
+        const isSel = z.id === selectedZoneId;
+        ctx.fillStyle = isSel ? "rgba(0, 229, 255, 0.34)" : "rgba(30, 227, 131, 0.24)";
+        ctx.strokeStyle = isSel ? "#00e5ff" : "#1ee383";
+        ctx.lineWidth = isSel ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#eaf4ff"; ctx.fillText(`${z.id} (${z.confidence}%)`, p.x - 30, p.y - 20);
+        if (isSel) {
+          ctx.strokeStyle = "#00e5ff"; ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // Boat Marker
+      ctx.fillStyle = "#00e5ff"; ctx.beginPath(); ctx.arc(bp.x, bp.y, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#00e5ff"; ctx.fillText("YOU", bp.x + 10, bp.y + 4);
+
+      document.getElementById("geofenceBanner").classList.toggle("hidden", boatPos.lon >= BOUNDARY_LON);
+    }
+
+    document.getElementById("nauticalCanvas").addEventListener("click", (e) => {
+      const c = e.target;
+      const rect = c.getBoundingClientRect();
+      const clickX = (e.clientX - rect.left) * (c.width / rect.width);
+      const clickY = (e.clientY - rect.top) * (c.height / rect.height);
+      for (const z of bundle.zones) {
+        const p = toCanvasXY(z.lat, z.lon, c.width, c.height);
+        if (Math.hypot(clickX - p.x, clickY - p.y) <= 22) {
+          selectedZoneId = z.id;
+          renderCockpit(true);
+          break;
+        }
+      }
+    });
+
+    function moveBoat(dLat, dLon, hdg) {
+      autoSailing = false;
+      document.getElementById("btnAutoSail").textContent = "▶ Auto-Sail to PFZ";
+      boatPos.lat += dLat;
+      boatPos.lon += dLon;
+      clampBoat();
+      boatHeading = hdg;
+      fuelLiters = Math.max(8, fuelLiters - 2.4);
+      syncTelemetry();
+      renderCockpit(true);
+    }
+
+    function refuelBoat() {
+      fuelLiters = 200;
+      renderCockpit(false);
+      document.getElementById("voiceReply").textContent = "Diesel tank refilled to 100% (200 L).";
+    }
+
+    function useRealGPS() {
+      if (!navigator.geolocation) return alert("Browser GPS unavailable.");
+      navigator.geolocation.getCurrentPosition(p => {
+        boatPos.lat = +p.coords.latitude.toFixed(4);
+        boatPos.lon = +p.coords.longitude.toFixed(4);
+        syncTelemetry();
+        renderCockpit(true);
+      }, e => alert("GPS error: " + e.message));
+    }
+
+    function simulateMOB() {
+      document.getElementById("kHull").style.color = "var(--danger)";
+      document.getElementById("kHull").textContent = "⚠ TILT >45° / MOB";
+      openSOSModal("Auto-Detected Hull Capsize / Man-Overboard");
+    }
+
+    function openSOSModal(reason) {
+      pendingSosReason = reason;
+      let count = 3;
+      document.getElementById("sosModalReason").textContent = reason;
+      document.getElementById("sosCountdownNum").textContent = count;
+      document.getElementById("sosModal").classList.remove("hidden");
+      clearInterval(sosTimer);
+      playTone(880, 0.12);
+      sosTimer = setInterval(() => {
+        count--;
+        document.getElementById("sosCountdownNum").textContent = count;
+        if (count <= 0) {
+          clearInterval(sosTimer);
+          confirmSOSNow();
+        } else {
+          playTone(880, 0.08);
+        }
+      }, 650);
+    }
+
+    function cancelSOS() {
+      clearInterval(sosTimer);
+      document.getElementById("sosModal").classList.add("hidden");
+      document.getElementById("kHull").style.color = "var(--green)";
+      document.getElementById("kHull").textContent = "DRY • Normal";
+    }
+
+    function confirmSOSNow() {
+      clearInterval(sosTimer);
+      document.getElementById("sosModal").classList.add("hidden");
+      const canTransmit = (commsMode === "CELLULAR" || commsMode === "LORA_MESH");
+      const alertObj = {
+        id: "SOS-" + String(authoritySOS.length + sosOutbox.length + 1).padStart(3, "0"),
+        boat: `${BOAT_ID} (${BOAT_NAME})`,
+        lat: boatPos.lat, lon: boatPos.lon,
+        link: canTransmit ? commsMode : "OFFLINE_QUEUED",
+        reason: pendingSosReason,
+        time: new Date(simTimeMs).toLocaleTimeString(),
+        status: "ACTIVE_DISTRESS"
+      };
+
+      const smsBody = encodeURIComponent(`SOS ${BOAT_ID} AT ${boatPos.lat},${boatPos.lon} - ${pendingSosReason}`);
+      document.getElementById("smsFallbackBox").innerHTML =
+        `<a style="color:#ffd991" href="sms:1554?body=${smsBody}">📲 Tap for 1554 Coast Guard SMS Fallback</a>`;
+
+      if (!canTransmit) {
+        sosOutbox.push(alertObj);
+        safeSave("orca_v2_outbox", sosOutbox);
+        document.getElementById("sosStatus").textContent =
+          `⚠ ${commsMode}: SOS queued (${sosOutbox.length}). Switch to 4G/LoRa to auto-flush.`;
+      } else {
+        authoritySOS.unshift(alertObj);
+        safeSave("orca_v2_auth_sos", authoritySOS);
+        document.getElementById("sosStatus").textContent =
+          `✅ ${alertObj.id} transmitted via ${commsMode} to Coast Guard SAR!`;
+      }
+      playTone(1046, 0.2);
+    }
+
+    function flushQueues() {
+      if (sosOutbox.length > 0) {
+        authoritySOS = [...sosOutbox.reverse().map(x => ({ ...x, link: x.link + " → " + commsMode })), ...authoritySOS];
+        sosOutbox = [];
+        safeSave("orca_v2_outbox", []);
+        safeSave("orca_v2_auth_sos", authoritySOS);
+        document.getElementById("sosStatus").textContent = "✅ Queued offline SOS auto-transmitted via " + commsMode + "!";
+      }
+      if (commsMode === "CELLULAR") {
+        catchLogs = catchLogs.map(c => ({ ...c, synced: true }));
+        safeSave("orca_v2_catch", catchLogs);
+      }
+    }
+
+    function playTone(freq, dur) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+      } catch {}
+    }
+
+    function pickGeminiVoice(langCode) {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices();
+      const targetPrefix = { en: "en", hi: "hi", ta: "ta", ml: "ml" }[langCode] || "en";
+      const matching = voices.filter(v => v.lang.toLowerCase().startsWith(targetPrefix));
+      const pool = matching.length ? matching : voices;
+      preferredVoice =
+        pool.find(v => /Google|Natural|Online|Neural|Aria|Jenny|Swara/i.test(v.name)) ||
+        pool[0] || null;
+      document.getElementById("voiceModelLabel").textContent =
+        preferredVoice ? `Active Voice: ${preferredVoice.name} (${preferredVoice.lang})` : "Active Voice: System Default";
+      return preferredVoice;
+    }
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => pickGeminiVoice(document.getElementById("langSelect").value);
+      pickGeminiVoice("en");
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const lang = document.getElementById("langSelect").value;
+      const v = pickGeminiVoice(lang);
+      if (v) u.voice = v;
+      u.lang = { en: "en-IN", hi: "hi-IN", ta: "ta-IN", ml: "ml-IN" }[lang] || "en-IN";
+      u.rate = 1.06;
+      u.pitch = 1.03;
+      window.speechSynthesis.speak(u);
+    }
+
+    function toggleVoiceSettings() {
+      document.getElementById("voiceSettingsBox").classList.toggle("hidden");
+    }
+
+    async function handleQuery(q) {
+      if (!q.trim()) return;
+      const lang = document.getElementById("langSelect").value;
+      const low = q.toLowerCase();
+      const apiKey = document.getElementById("geminiKeyInput").value.trim();
+      let reply = "";
+
+      if (low.includes("sos") || low.includes("help") || low.includes("bachao") || low.includes("udavi")) {
+        openSOSModal("Voice Wake-Word SOS");
+        reply = {
+          en: "ORCA emergency SOS countdown started. Hang tight.",
+          hi: "ओर्का आपातकालीन एसओएस उलटी गिनती शुरू हो गई है।",
+          ta: "ORCA அவசர SOS கவுண்டவுன் தொடங்கியது.",
+          ml: "ORCA അടിയന്തര SOS കൗണ്ട്ഡൗൺ ആരംഭിച്ചു."
+        }[lang];
+      } else if (apiKey && commsMode === "CELLULAR") {
+        document.getElementById("voiceReply").textContent = "✨ ORCA Gemini is thinking...";
+        try {
+          const n = bundle.zones[0];
+          const prompt = `You are ORCA Gemini marine co-pilot. Boat GPS: ${boatPos.lat},${boatPos.lon}. Fuel: ${fuelLiters.toFixed(0)}L. Weather: ${bundle.weather}. Best PFZ: ${n.id} at ${n.lat},${n.lon} (${n.confidence}%, ${n.species}). Reply in ${lang} in under 25 words to: "${q}"`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          });
+          const data = await res.json();
+          reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to reach Gemini; using onboard telemetry.";
+        } catch {
+          reply = "Gemini API unreachable; using onboard offline intelligence.";
+        }
+      } else if (low.includes("fuel") || low.includes("return") || low.includes("diesel")) {
+        const homeDist = haversineNM(boatPos.lat, boatPos.lon, 9.93, 76.26).toFixed(1);
+        const needL = (homeDist * 1.4).toFixed(1);
+        reply = {
+          en: `Fuel reserve is ${fuelLiters.toFixed(0)} liters. Kochi Harbour is ${homeDist} nautical miles East, needing ${needL} liters.`,
+          hi: `ईंधन ${fuelLiters.toFixed(0)} लीटर बचा है। कोच्चि बंदरगाह ${homeDist} समुद्री मील पूर्व में है।`,
+          ta: `எரிபொருள் ${fuelLiters.toFixed(0)} லிட்டர் உள்ளது. கொச்சி துறைமுகம் ${homeDist} கடல் மைல் கிழக்கே உள்ளது.`,
+          ml: `ഇന്ധനം ${fuelLiters.toFixed(0)} ലിറ്റർ ബാക്കിയുണ്ട്. കൊച്ചി തുറമുഖം ${homeDist} നോട്ടിക്കൽ മൈൽ കിഴക്കാണ്.`
+        }[lang];
+      } else if (low.includes("weather") || low.includes("wind") || low.includes("mausam")) {
+        reply = {
+          en: "Sea state is moderate. Wind 16 knots, waves 1.8 meters. No cyclone warning.",
+          hi: "समुद्र सामान्य है। हवा 16 नॉट, लहरें 1.8 मीटर। चक्रवात की चेतावनी नहीं।",
+          ta: "கடல் நிலை மிதமானது. காற்று 16 நாட், அலை 1.8 மீட்டர். புயல் எச்சரிக்கை இல்லை.",
+          ml: "കടൽ സ്ഥിതി മിതമാണ്. കാറ്റ് 16 നോട്ട്, തിരമാല 1.8 മീറ്റർ. ചുഴലിക്കാറ്റില്ല."
+        }[lang];
+      } else {
+        const n = bundle.zones.reduce((b, z) =>
+          haversineNM(boatPos.lat, boatPos.lon, z.lat, z.lon) < haversineNM(boatPos.lat, boatPos.lon, b.lat, b.lon) ? z : b);
+        const d = haversineNM(boatPos.lat, boatPos.lon, n.lat, n.lon).toFixed(1);
+        const brg = bearingDeg(boatPos.lat, boatPos.lon, n.lat, n.lon);
+        selectedZoneId = n.id; renderCockpit(true);
+        reply = {
+          en: `Locked ${n.id}: ${d} nautical miles at ${brg} degrees. ${n.confidence}% chance of ${n.species}.`,
+          hi: `${n.id} लॉक किया गया: ${d} समुद्री मील दूर (${n.confidence}% संभावना, ${n.species})।`,
+          ta: `${n.id} தேர்வு: ${d} கடல் மைல் தொலைவில் (${n.confidence}% வாய்ப்பு).`,
+          ml: `${n.id} തിരഞ്ഞെടുത്തു: ${d} നോട്ടിക്കൽ മൈൽ അകലെ (${n.confidence}% സാധ്യത).`
+        }[lang];
+      }
+      document.getElementById("voiceReply").textContent = reply;
+      speak(reply);
+    }
+
+    function startVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("SpeechRecognition not supported in this browser; use text box or chips.");
+      const btn = document.getElementById("voiceBtn");
+      const rec = new SR();
+      const map = { en: "en-IN", hi: "hi-IN", ta: "ta-IN", ml: "ml-IN" };
+      rec.lang = map[document.getElementById("langSelect").value] || "en-IN";
+      btn.textContent = "🎙 Listening... Speak now";
+      playTone(660, 0.09);
+      rec.onresult = e => {
+        const t = e.results[0][0].transcript;
+        document.getElementById("voiceInput").value = t;
+        btn.textContent = "✨ Tap & Speak to ORCA Co-Pilot";
+        handleQuery(t);
+      };
+      rec.onerror = e => {
+        btn.textContent = "✨ Tap & Speak to ORCA Co-Pilot";
+        document.getElementById("voiceReply").textContent = `Mic error (${e.error}). You can type or tap quick chips below.`;
+      };
+      rec.onend = () => { btn.textContent = "✨ Tap & Speak to ORCA Co-Pilot"; };
+      rec.start();
+    }
+
+    function updateLang() {
+      const lang = document.getElementById("langSelect").value;
+      const msg = {
+        en: "ORCA Co-Pilot ready in English.",
+        hi: "ओर्का सह-पायलट हिन्दी में तैयार है।",
+        ta: "ORCA உதவியாளர் தமிழில் தயார்.",
+        ml: "ORCA സഹായി മലയാളത്തിൽ തയ്യാർ."
+      }[lang];
+      document.getElementById("voiceReply").textContent = msg;
+      speak(msg);
+    }
+
+    function render7DayForecast() {
+      const days = ["Today", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7"];
+      const probs = [89, 86, 82, 68, 54, 77, 84];
+      const winds = [16, 15, 18, 24, 28, 17, 14];
+      document.getElementById("sevenDayGrid").innerHTML = days.map((d, i) => {
+        const risky = winds[i] >= 24;
+        return `<div class="f-day" style="border-color:${risky ? 'var(--warn)' : '#1d3b66'}">
+          <strong>${d}</strong>
+          <div style="font-size:1.15rem;font-weight:800;color:${risky ? 'var(--warn)' : 'var(--green)'};margin:5px 0;">${probs[i]}% PFZ</div>
+          <div class="small">Wind: ${winds[i]} kn</div>
+          <div class="small">${risky ? '⚠ Rough Sea' : '✅ Safe'}</div>
+        </div>`;
+      }).join("");
+    }
+
+    function runCustomML() {
+      const sst = +document.getElementById("rSst").value;
+      const chl = +document.getElementById("rChl").value;
+      const sal = +document.getElementById("rSal").value;
+      const dep = +document.getElementById("rDep").value;
+      document.getElementById("vSst").textContent = sst;
+      document.getElementById("vChl").textContent = chl;
+      document.getElementById("vSal").textContent = sal;
+      document.getElementById("vDep").textContent = dep;
+      const r = scoreOcean(sst, chl, sal, dep);
+      const el = document.getElementById("mlResult");
+      el.style.color = r.isPFZ ? "var(--green)" : "var(--warn)";
+      el.textContent = `${r.isPFZ ? "✅ HIGH PFZ PROBABILITY" : "⚠ LOW FISH DENSITY"} (${r.confidence}%)`;
+      document.getElementById("mlSpecies").textContent = `Predicted Catch: ${r.species}`;
+      document.getElementById("bSst").style.width = r.sSst + "%";
+      document.getElementById("bChl").style.width = r.sChl + "%";
+      document.getElementById("bSal").style.width = r.sSal + "%";
+    }
+
+    function logCatch() {
+      const sp = document.getElementById("catchSpecies").value;
+      const kg = Math.max(1, +document.getElementById("catchKg").value || 1);
+      const val = kg * MARKET_PRICES[sp];
+      catchLogs.unshift({
+        zone: selectedZoneId || "Open Sea", species: sp, kg, val,
+        synced: commsMode === "CELLULAR"
+      });
+      safeSave("orca_v2_catch", catchLogs);
+      renderMarket();
+    }
+
+    function renderMarket() {
+      document.getElementById("catchTableBody").innerHTML = catchLogs.map(c => `
+        <tr>
+          <td>${c.zone}</td><td>${c.species}</td><td>${c.kg} kg</td>
+          <td>₹${c.val.toLocaleString()}</td>
+          <td style="color:${c.synced ? 'var(--green)' : 'var(--warn)'}">${c.synced ? "Synced" : "Offline"}</td>
+        </tr>`).join("") || "<tr><td colspan='5'>No catches logged yet.</td></tr>";
+
+      const loggedTotal = catchLogs.reduce((s, c) => s + c.val, 0);
+      const baseVal = loggedTotal > 0 ? loggedTotal : 15000;
+      const harbours = [
+        { name: "Kochi Fisheries Harbour", lat: 9.93, lon: 76.26, mult: 1.05 },
+        { name: "Munambam Harbour", lat: 10.18, lon: 76.17, mult: 1.12 },
+        { name: "Alappuzha Landing", lat: 9.49, lon: 76.32, mult: 0.96 }
+      ];
+      document.getElementById("harbourTableBody").innerHTML = harbours.map(hb => {
+        const d = haversineNM(boatPos.lat, boatPos.lon, hb.lat, hb.lon);
+        const fuelCost = Math.round(d * 1.4 * 96);
+        const net = Math.round(baseVal * hb.mult - fuelCost);
+        return `<tr>
+          <td><strong>${hb.name}</strong></td><td>${d.toFixed(1)} NM</td>
+          <td>${Math.round(hb.mult * 100)}%</td><td>₹${fuelCost}</td>
+          <td style="color:var(--green);font-weight:700;">₹${net.toLocaleString()} ${loggedTotal === 0 ? '<span class="small">(est.)</span>' : ''}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function dispatchRescue(id) {
+      authoritySOS = authoritySOS.map(a => a.id === id ? { ...a, status: "🚁 SAR_DISPATCHED" } : a);
+      safeSave("orca_v2_auth_sos", authoritySOS);
+      renderSAR();
+    }
+
+    function renderSAR() {
+      document.getElementById("sosTableBody").innerHTML = authoritySOS.map(a => `
+        <tr>
+          <td><strong>${a.id}</strong></td><td>${a.boat}</td><td>${a.link}</td>
+          <td style="color:${a.status.includes('SAR') ? 'var(--green)' : '#ff6b78'};font-weight:700;">${a.status}</td>
+          <td>${a.status.includes('SAR') ? 'En Route' : `<button class="btn-primary" onclick="dispatchRescue('${a.id}')">Dispatch</button>`}</td>
+        </tr>`).join("") || "<tr><td colspan='5'>No active distress signals.</td></tr>";
+
+      document.getElementById("vesselTableBody").innerHTML = Object.values(fleetTelemetry).map(v => `
+        <tr>
+          <td>${v.id} (${v.name})</td><td>${v.lat}, ${v.lon}</td>
+          <td style="color:${v.breached ? 'var(--danger)' : 'var(--green)'}">${v.breached ? "⚠ BREACH" : "Safe"}</td>
+          <td>${v.ts}</td>
+        </tr>`).join("");
+
+      drawSARMap();
+    }
+
+    function drawSARMap() {
+      const c = document.getElementById("sarCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "#102a4d";
+      for (let lon = 75.5; lon <= 76.3; lon += 0.2) {
+        const p = toCanvasXY(9.5, lon, w, h);
+        ctx.beginPath(); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, h); ctx.stroke();
+      }
+      const gf = toCanvasXY(9.5, BOUNDARY_LON, w, h);
+      ctx.strokeStyle = "#ff3b4e"; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(gf.x, 0); ctx.lineTo(gf.x, h); ctx.stroke();
+      ctx.setLineDash([]);
+
+      Object.values(fleetTelemetry).forEach(v => {
+        const p = toCanvasXY(v.lat, v.lon, w, h);
+        ctx.fillStyle = v.breached ? "#ff3b4e" : "#1ee383";
+        ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#eaf4ff"; ctx.font = "11px sans-serif";
+        ctx.fillText(v.id, p.x + 8, p.y + 4);
+      });
+
+      const pulse = 28 + Math.sin(sweepAngle * 2) * 6;
+      authoritySOS.forEach(a => {
+        const p = toCanvasXY(a.lat, a.lon, w, h);
+        ctx.fillStyle = "rgba(255, 59, 78, 0.22)";
+        ctx.strokeStyle = "#ff3b4e"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffb3ba";
+        ctx.fillText(`SAR DRIFT (${a.id})`, p.x - 40, p.y - 38);
+      });
+    }
+
+    renderCockpit(true);
+    render7DayForecast();
+    runCustomML();
+  </script>
+</body>
+</html>
